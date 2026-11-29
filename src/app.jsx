@@ -599,6 +599,10 @@ function App() {
     try { localStorage.setItem(SCREEN_KEY, v); } catch (e) {}
   };
   const [dayMenuOpen, setDayMenuOpen] = useState(false);
+  // Liquid glass look — UI preference only (Settings → Appearance).
+  const [glass, setGlassState] = useState(() => { try { return localStorage.getItem(GLASS_KEY) !== 'off'; } catch (e) { return true; } });
+  const setGlass = (on) => { setGlassState(on); try { localStorage.setItem(GLASS_KEY, on ? 'on' : 'off'); } catch (e) {} };
+  useEffect(() => { document.documentElement.dataset.glass = glass ? 'on' : 'off'; }, [glass]);
   // The content area scrolls (not the page), so the tab bar never moves.
   const scrollRef = useRef(null);
   const scrollTop = () => { if (scrollRef.current) scrollRef.current.scrollTop = 0; };
@@ -1043,7 +1047,7 @@ function App() {
       {screen === 'train' && (
         <div key="train" className="anim-screen">
           {/* Compact sticky header: day dropdown + edit toggle */}
-          <header style={{
+          <header className="glass-bar" style={{
             position: 'sticky', top: 0, zIndex: 20,
             background: 'var(--paper)', borderBottom: '1px solid var(--hair)',
             padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 16px 12px',
@@ -1129,7 +1133,7 @@ function App() {
             })}
 
             {editMode && (
-              <div className="anim-card" style={{ background: 'var(--paper)', borderRadius: 'var(--card-radius)', border: '1px solid var(--card-border)' }}>
+              <div className="anim-card glass-card" style={{ background: 'var(--paper)', borderRadius: 'var(--card-radius)', border: '1px solid var(--card-border)' }}>
                 <EditPane
                   day={day}
                   dayIndex={store.days.findIndex(d => d.id === day.id)}
@@ -1167,6 +1171,8 @@ function App() {
           onOpenSync={() => setShowSync(true)}
           palette={palette}
           onPaletteChange={setPalette}
+          glass={glass}
+          onGlassChange={setGlass}
           onShowImport={() => setShowImport(true)}
           onReset={resetAll}
         /></div>
@@ -1324,7 +1330,7 @@ function SyncSheet({ sync, syncToken, setSyncToken, syncBusy, confirmDisconnect,
   const statusText = { off: 'Not connected', pending: 'Changes not sent yet', saving: 'Saving to GitHub…', ok: `Saved · ${sync.at ? new Date(sync.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}`, conflict: 'Conflict — choose which copy', error: 'Error' }[st] || st;
 
   return (
-    <div style={{
+    <div className="glass-page" style={{
       position: 'fixed', inset: 0, zIndex: 100,
       background: 'var(--paper)', overflowY: 'auto',
       display: 'flex', flexDirection: 'column',
@@ -2504,6 +2510,7 @@ function Sheet({ title, children, onClose, titleStyle }) {
       }}
     >
       <div
+        className="glass-sheet"
         onClick={e => e.stopPropagation()}
         style={{
           width: '100%', maxHeight: '88%',
@@ -2534,6 +2541,7 @@ function Sheet({ title, children, onClose, titleStyle }) {
 
 // ── Screens & navigation ─────────────────────────────────────
 const SCREEN_KEY = 'pol_screen';
+const GLASS_KEY = 'pol_glass';
 
 // Inside <ScreenMode>, a <Sheet> renders as a full page instead of a pull-up
 // modal. Lets Stats and History reuse their sheet bodies as tab screens.
@@ -2552,13 +2560,14 @@ const ICONS = {
 function TabBar({ screen, onPick }) {
   const tabs = [['train', 'Train'], ['stats', 'Stats'], ['history', 'History'], ['settings', 'Settings']];
   return (
-    <nav style={{
+    <nav className="glass-tabbar" style={{
       flexShrink: 0, position: 'relative', zIndex: 50,
       background: 'var(--paper)', borderTop: '1px solid var(--hair)',
       paddingBottom: 'env(safe-area-inset-bottom, 0px)',
     }}>
       <div style={{ maxWidth: 480, margin: '0 auto', display: 'flex', position: 'relative' }}>
-        <span aria-hidden="true" style={{
+        <span aria-hidden="true" className="tab-ind" style={{
+          '--idx': tabs.findIndex(t => t[0] === screen),
           position: 'absolute', top: -1, height: 2, width: '12.5%', borderRadius: 2,
           background: 'var(--accent)',
           left: `${tabs.findIndex(t => t[0] === screen) * 25 + 6.25}%`,
@@ -2569,7 +2578,7 @@ function TabBar({ screen, onPick }) {
           return (
             <button key={id} onClick={() => onPick(id)} className="tap" aria-current={on ? 'page' : undefined}
               style={{
-                flex: 1, height: 58, flexDirection: 'column', gap: 3,
+                flex: 1, height: 58, flexDirection: 'column', gap: 3, position: 'relative', zIndex: 1,
                 color: on ? 'var(--accent)' : 'var(--muted)',
               }}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -2604,7 +2613,7 @@ function DaySelector({ days, day, open, setOpen, onPick }) {
       {open && (
         <>
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 30 }} />
-          <div className="anim-pop" role="menu" style={{
+          <div className="anim-pop glass-menu" role="menu" style={{
             position: 'absolute', top: '100%', left: -6, zIndex: 31, marginTop: 6,
             width: 'min(300px, calc(100vw - 20px))',
             background: 'var(--paper)', border: '1px solid var(--hair)', borderRadius: 12,
@@ -2638,7 +2647,7 @@ function SettingsSection({ title, children }) {
   return (
     <section style={{ marginBottom: 26 }}>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 700, marginBottom: 8 }}>{title}</div>
-      <div style={{ background: 'var(--paper-2)', borderRadius: 12, overflow: 'hidden' }}>{children}</div>
+      <div className="glass-surface" style={{ background: 'var(--paper-2)', borderRadius: 12, overflow: 'hidden' }}>{children}</div>
     </section>
   );
 }
@@ -2657,7 +2666,7 @@ function SettingsRow({ label, detail, onClick, danger, left }) {
   );
 }
 
-function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, onShowImport, onReset }) {
+function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, glass, onGlassChange, onShowImport, onReset }) {
   const st = sync.status;
   const dot = st === 'ok' ? '#3CCB8F' : st === 'error' || st === 'conflict' ? '#FF8A80' : st === 'off' ? '#8A8A94' : '#FFB020';
   const text = { off: 'Not connected', pending: 'Not sent yet', saving: 'Saving…', ok: `Saved ${sync.at ? new Date(sync.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}`, conflict: 'Conflict', error: 'Error' }[st] || st;
@@ -2671,6 +2680,22 @@ function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, onShowImpo
       </SettingsSection>
 
       <SettingsSection title="Appearance">
+        <button onClick={() => onGlassChange(!glass)} className="tap" role="switch" aria-checked={glass} style={{
+          width: '100%', justifyContent: 'flex-start', gap: 10, padding: '12px 14px', textAlign: 'left',
+          borderBottom: '1px solid var(--hair-2)',
+        }}>
+          <span style={{ flex: 1 }}>
+            <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>Liquid glass</span>
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>See-through, blurred surfaces</span>
+          </span>
+          <span aria-hidden="true" style={{
+            width: 50, height: 30, borderRadius: 15, padding: 2, flexShrink: 0,
+            background: glass ? 'var(--accent)' : 'var(--hair)', transition: 'background 200ms ease',
+            display: 'flex', justifyContent: glass ? 'flex-end' : 'flex-start',
+          }}>
+            <span style={{ width: 26, height: 26, borderRadius: 13, background: '#fff', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
+          </span>
+        </button>
         <div style={{ padding: '14px 14px 0' }}>
           <PalettePicker current={palette} onChange={onPaletteChange} />
         </div>
