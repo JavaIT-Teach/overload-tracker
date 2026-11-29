@@ -321,7 +321,7 @@ function GoalStrip({ plan, miniSets }) {
     </div>
   );
   return (
-    <div style={{ display: 'flex', gap: 12, padding: '12px 14px', marginTop: 10, marginBottom: 4, background: 'var(--paper-2)', borderRadius: 6 }}>
+    <div className="glass-surface" style={{ display: 'flex', gap: 12, padding: '12px 14px', marginTop: 10, marginBottom: 4, background: 'var(--paper-2)', borderRadius: 6 }}>
       {cell('First set', first, firstGoal, first != null && firstGoal != null && first >= firstGoal)}
       {cell('Total', miniSets.length ? total : null, totalGoal, totalGoal != null && total >= totalGoal)}
       {cell('Sets', miniSets.length || null, null, false)}
@@ -706,7 +706,7 @@ function ClusterDoneSummary({ sets, ex }) {
   const totalRepsCount = sets.reduce((n, s) => n + s.reps, 0);
   const bodyweight = ex.unit === '' && ex.weightMin === 0 && ex.weightMax === 0;
   return (
-    <div style={{
+    <div className="glass-surface" style={{
       marginTop: 14, padding: '14px 16px',
       background: 'var(--paper-2)', borderRadius: 8,
       border: '1px solid var(--hair)',
@@ -889,7 +889,7 @@ function ExerciseCard({ ex, history, note, done, onOpenLive, onSaveNote, onDelet
   return (
     <article
       ref={cardRef}
-      className="press"
+      className="press glass-card"
       onClick={!done ? openLive : undefined}
       style={{
         padding: '16px 16px 12px',
@@ -1000,7 +1000,7 @@ function PrevSessionChip({ ex, history }) {
     <div style={{ marginBottom: 18 }}>
       <button
         onClick={() => setOpen(o => !o)}
-        className="tap"
+        className="tap glass-surface"
         style={{
           width: '100%', minHeight: 40, padding: '8px 12px',
           display: 'flex', alignItems: 'center', gap: 8,
@@ -1145,7 +1145,7 @@ function LiveSettingsPanel({ ex, onSave, onCancel }) {
 function CoachBox({ kicker, tone = 'accent', children }) {
   const fg = tone === 'stable' ? 'var(--st-stable)' : tone === 'warn' ? 'var(--st-plateau)' : 'var(--accent)';
   return (
-    <div className="reveal" style={{
+    <div className="reveal glass-surface" style={{
       marginTop: 14, marginBottom: 4, padding: '14px 16px',
       background: 'var(--paper-2)', borderLeft: `3px solid ${fg}`, borderRadius: 4,
     }}>
@@ -1285,7 +1285,7 @@ function LiveExerciseView({
   };
 
   return (
-    <div style={sheetStyle}>
+    <div className="glass-page" style={sheetStyle}>
       {/* Header */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 10,

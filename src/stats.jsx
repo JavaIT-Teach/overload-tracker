@@ -31,7 +31,7 @@ function TrendPill({ trend, pct, compact }) {
 
 function StatTile({ label, value, sub }) {
   return (
-    <div style={{ flex: 1, minWidth: 0, padding: '12px 12px', background: 'var(--paper-2)', borderRadius: 8 }}>
+    <div className="glass-surface" style={{ flex: 1, minWidth: 0, padding: '12px 12px', background: 'var(--paper-2)', borderRadius: 8 }}>
       <div style={{ ...mono, fontSize: 9, color: 'var(--muted)', fontWeight: 700 }}>{label}</div>
       <div className="num" style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink)', marginTop: 4, lineHeight: 1 }}>{value}</div>
       {sub && <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{sub}</div>}
