@@ -1181,7 +1181,22 @@ function NextTargetControl({ ex, review, onSave }) {
   const step = incrementFor(ex);
   const current = targetWeight(ex);
   const [val, setVal] = useState(() => suggestedNextTarget(ex, review));
+  // Text being typed in the box; synced from −/+ taps.
+  const [text, setText] = useState(() => fmt(suggestedNextTarget(ex, review)));
   const [saved, setSaved] = useState(false);
+  // −/+ move to the next step value in that direction (63.5 → 62.5 or 65).
+  const bump = (dir) => setVal(v => {
+    const k = dir < 0 ? Math.floor((v - 1e-6) / step) : Math.ceil((v + 1e-6) / step);
+    const n = Math.max(0, Math.round(k * step * 100) / 100);
+    setText(fmt(n)); return n;
+  });
+  const onType = (raw) => {
+    const clean = raw.replace(',', '.').replace(/[^0-9.]/g, '');
+    setText(clean);
+    const n = parseFloat(clean);
+    if (Number.isFinite(n) && n >= 0) setVal(Math.round(n * 100) / 100);
+  };
+  const valid = Number.isFinite(parseFloat(text)) && parseFloat(text) >= 0;
   const u = ex.unit ? ' ' + ex.unit : '';
   const btn = { width: 44, height: 44, borderRadius: 22, border: '1px solid var(--hair)', background: 'var(--paper)', fontSize: 22, fontWeight: 500, color: 'var(--ink)' };
   if (saved) {
@@ -1197,15 +1212,32 @@ function NextTargetControl({ ex, review, onSave }) {
         {val > current ? 'Suggested: go up.' : 'Suggested: same weight.'} Adjust if you want, then save.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button className="tap" aria-label="Lower" style={btn} onClick={() => setVal(v => Math.max(0, roundToStep(v - step, step)))}>−</button>
-        <div className="num" style={{ flex: 1, textAlign: 'center', fontSize: 24, fontWeight: 700, color: 'var(--ink)' }}>
-          {fmt(val)}<span style={{ fontSize: 14, color: 'var(--muted)', fontWeight: 500 }}>{u}</span>
-        </div>
-        <button className="tap" aria-label="Raise" style={btn} onClick={() => setVal(v => roundToStep(v + step, step))}>+</button>
+        <button className="tap" aria-label="Lower" style={btn} onClick={() => bump(-1)}>−</button>
+        <label style={{
+          flex: 1, minWidth: 0, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+          borderRadius: 10, border: '1px solid var(--hair)', background: 'var(--paper)', cursor: 'text',
+        }}>
+          <input
+            type="text" inputMode="decimal" aria-label="Next target weight"
+            value={text}
+            onChange={e => onType(e.target.value)}
+            onFocus={e => e.target.select()}
+            onBlur={() => { if (valid) setText(fmt(val)); }}
+            className="num"
+            style={{
+              width: '5.5ch', border: 'none', outline: 'none', background: 'transparent', textAlign: 'right',
+              fontSize: 24, fontWeight: 700, color: 'var(--ink)', padding: 0,
+            }}
+          />
+          <span style={{ fontSize: 14, color: 'var(--muted)', fontWeight: 500 }}>{u}</span>
+        </label>
+        <button className="tap" aria-label="Raise" style={btn} onClick={() => bump(1)}>+</button>
       </div>
-      <button className="tap" onClick={() => { onSave(val); setSaved(true); }} style={{
-        width: '100%', height: 44, marginTop: 12, borderRadius: 10,
-        background: 'var(--accent)', color: '#fff', fontSize: 14, fontWeight: 600,
+      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6, textAlign: 'center' }}>Tap the number to type your own.</div>
+      <button className="tap" disabled={!valid} onClick={() => { if (!valid) return; onSave(val); setSaved(true); }} style={{
+        width: '100%', height: 44, marginTop: 10, borderRadius: 10,
+        background: valid ? 'var(--accent)' : 'var(--paper-2)', color: valid ? '#fff' : 'var(--muted-2)',
+        fontSize: 14, fontWeight: 600,
       }}>Save as next target</button>
     </CoachBox>
   );
