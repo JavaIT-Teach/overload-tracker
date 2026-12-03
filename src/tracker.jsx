@@ -1277,6 +1277,12 @@ function LiveExerciseView({
     const raf = requestAnimationFrame(() => setPhase('open'));
     return () => cancelAnimationFrame(raf);
   }, []);
+  // Once fully open, hide the screen behind so the phone isn't painting both.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (phase === 'open') root.dataset.live = 'open'; else delete root.dataset.live;
+    return () => { delete root.dataset.live; };
+  }, [phase]);
 
   const requestClose = () => {
     setPhase('leaving');
@@ -1297,7 +1303,8 @@ function LiveExerciseView({
     opacity: collapsed ? 0 : 1,
     transformOrigin: 'center center',
     transition: 'transform 260ms cubic-bezier(.2,.7,.3,1), opacity 220ms ease',
-    willChange: 'transform, opacity',
+    // GPU hint only while animating; keeping it on made a permanent full-screen layer.
+    willChange: phase === 'open' ? 'auto' : 'transform, opacity',
   };
 
   const handleDone = (sets, meta = {}) => {
