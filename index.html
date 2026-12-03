@@ -119,6 +119,7 @@
   html[data-glass="on"] {
     --card-radius: 20px;
     --glass-fill: rgba(255, 255, 255, 0.50);
+    --glass-fill-card: rgba(255, 255, 255, 0.64);
     --glass-fill-strong: #FFFFFF; /* solid: translucent menus inside the blurred header showed content through */
     --glass-stroke: rgba(255, 255, 255, 0.70);
     --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.20);
@@ -134,17 +135,27 @@
   html[data-glass="on"] .glass-page { background: var(--glass-bg) !important; }
   html[data-glass="on"] .app-shell { position: relative; }
   html[data-glass="on"] .app-scroll { background: transparent !important; padding-bottom: 92px; }
+  /* Cards sit over a static gradient, so a frosted fill looks the same as a
+     live blur. Real blur (backdrop-filter) is kept only on the header and
+     tab bar, where content scrolls underneath. Many blurred layers made
+     iPhone Safari hang while logging. */
   html[data-glass="on"] .glass-card,
   html[data-glass="on"] .glass-surface,
   html[data-glass="on"] .glass-menu,
   html[data-glass="on"] .glass-sheet,
   html[data-glass="on"] .glass-tabbar {
-    background: var(--glass-fill) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
+    background: var(--glass-fill-card) !important;
     border: 1px solid var(--glass-stroke) !important;
     box-shadow: var(--glass-hi), var(--glass-shadow) !important;
   }
+  html[data-glass="on"] .glass-tabbar {
+    background: var(--glass-fill) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  /* While the full-screen logging view is open, stop painting what's behind it. */
+  html[data-live="open"] .app-scroll,
+  html[data-live="open"] .glass-tabbar { visibility: hidden; }
   html[data-glass="on"] .glass-menu,
   html[data-glass="on"] .glass-sheet { background: var(--glass-fill-strong) !important; }
   html[data-glass="on"] .glass-bar {
@@ -1678,9 +1689,9 @@ Object.assign(window, {
 </script>
 <!-- Cache-busting: bump ?v= on every release so phones (iOS home-screen
      apps especially) fetch the new code instead of a stale cached copy. -->
-<script type="text/babel" data-presets="react" src="src/tracker.jsx?v=2026-12-02a"></script>
-<script type="text/babel" data-presets="react" src="src/stats.jsx?v=2026-12-02a"></script>
-<script type="text/babel" data-presets="react" src="src/app.jsx?v=2026-12-02a"></script>
+<script type="text/babel" data-presets="react" src="src/tracker.jsx?v=2026-12-03a"></script>
+<script type="text/babel" data-presets="react" src="src/stats.jsx?v=2026-12-03a"></script>
+<script type="text/babel" data-presets="react" src="src/app.jsx?v=2026-12-03a"></script>
 
 
 </body>
