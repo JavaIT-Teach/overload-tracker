@@ -481,6 +481,9 @@ function App() {
     const loaded = loadStore();
     return loaded ? reconcileStore(loaded) : freshStore();
   });
+  // Always the current store, for async sync code that outlives a render.
+  const storeRef = useRef(store);
+  storeRef.current = store;
   const [weightUnit, setWeightUnit] = useState(loadUnit);
   const [activeDay, setActiveDay] = useState(() => {
     const saved = parseInt(localStorage.getItem('pol_active_day'), 10);
@@ -529,14 +532,14 @@ function App() {
     c = syncCfg(); if (!c) return;
     if (remote && remote.sha !== c.sha) {
       if (!c.dirty) { applyRemoteData(remote); return; }
-      if (JSON.stringify(remote.data) === JSON.stringify(store)) { patchSyncCfg({ sha: remote.sha, dirty: false }); setSyncStatus('ok'); return; }
+      if (JSON.stringify(remote.data) === JSON.stringify(storeRef.current)) { patchSyncCfg({ sha: remote.sha, dirty: false }); setSyncStatus('ok'); return; }
       setSyncConflict(remote); setSyncStatus('conflict'); return;
     }
     if (!c.dirty && remote) { setSyncStatus('ok'); return; }
     setSyncStatus('saving');
     const now = new Date();
     const label = now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + now.toTimeString().slice(0,5);
-    const storeSnap = store;
+    const storeSnap = storeRef.current;
     const body = { message: `Tracker saved ${label}`, content: b64enc(JSON.stringify(storeSnap)) };
     if (remote) body.sha = remote.sha;
     const r = await ghFetch(c.token, 'PUT', ghFilePath(c), body);
@@ -545,7 +548,7 @@ function App() {
     const j = await r.json();
     patchSyncCfg({ sha: j.content.sha, dirty: false });
     setSyncStatus('ok');
-  }, [store, applyRemoteData]);
+  }, [applyRemoteData]);
 
   const syncNow = React.useCallback(async () => {
     if (!syncCfg() || syncConflict) return;
@@ -572,16 +575,25 @@ function App() {
     queuePush();
   }, [queuePush]);
 
+  // Listeners below are set up once; they call the LATEST syncNow via a ref.
+  // (They used to keep the first render's copy, which pushed the store as it
+  // was when the app opened instead of the current one.)
+  const syncNowRef = React.useRef(syncNow);
+  syncNowRef.current = syncNow;
+  const syncConflictRef = React.useRef(syncConflict);
+  syncConflictRef.current = syncConflict;
+
   // Sync on mount, tab focus, and back online
   React.useEffect(() => {
+    const syncNow = () => syncNowRef.current();
     if (syncCfg()) syncNow();
-    const onVis = () => { if (syncCfg() && !syncConflict) syncNow(); };
+    const onVis = () => { if (document.visibilityState === 'visible' && syncCfg() && !syncConflictRef.current) syncNow(); };
     const onOnline = () => { if (syncCfg()) syncNow(); };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('online', onOnline);
     const iv = setInterval(() => {
       const c = syncCfg();
-      if (!c || syncConflict) return;
+      if (!c || syncConflictRef.current) return;
       if (c.dirty || Date.now() - lastPullRef.current > 5 * 60000) syncNow();
     }, 60000);
     return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', onOnline); clearInterval(iv); };
