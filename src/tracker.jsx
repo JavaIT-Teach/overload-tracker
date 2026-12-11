@@ -526,9 +526,7 @@ function ClusterLoggingPanel({ ex, plan, onCancel, onDone, customWeights, onRemo
           className="tap"
           style={{
             width: '100%', height: 52, marginBottom: 10, borderRadius: 6,
-            background: timerLeft <= 0 ? 'var(--accent)' : 'var(--paper-2)',
-            color: timerLeft <= 0 ? '#FFFFFF' : 'var(--ink-2)',
-            border: timerLeft <= 0 ? 'none' : '1px solid var(--hair)',
+            background: 'var(--accent)', color: '#FFFFFF', border: 'none',
             fontSize: 15, fontWeight: 600,
             transition: 'background 300ms ease, color 300ms ease',
           }}
@@ -1299,7 +1297,8 @@ function LiveExerciseView({
     position: 'fixed', inset: 0, zIndex: 200,
     background: 'var(--paper)',
     display: 'flex', flexDirection: 'column',
-    transform: collapsed ? `translate(${dx}px, ${dy}px) scale(0.5)` : 'translate(0, 0) scale(1)',
+    // 'none' once open: a transformed parent makes iOS scrolling inside it stall.
+    transform: phase === 'open' ? 'none' : collapsed ? `translate(${dx}px, ${dy}px) scale(0.5)` : 'translate(0, 0) scale(1)',
     opacity: collapsed ? 0 : 1,
     transformOrigin: 'center center',
     transition: 'transform 260ms cubic-bezier(.2,.7,.3,1), opacity 220ms ease',
@@ -1360,7 +1359,10 @@ function LiveExerciseView({
       </div>
 
       {/* Body */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '16px 18px 32px' }}>
+      <div style={{
+        flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 18px 32px',
+        WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
+      }}>
         <div className="num" style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 500, marginBottom: 14 }}>
           {targetLine(ex)}{ex.notation ? ` · ${ex.notation}` : ''}
         </div>
