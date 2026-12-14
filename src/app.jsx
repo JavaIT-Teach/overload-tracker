@@ -2713,6 +2713,8 @@ function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, glass, onG
         </div>
       </SettingsSection>
 
+      <ProblemLog />
+
       <SettingsSection title="Routine data">
         <SettingsRow label="Import routine (JSON)" onClick={onShowImport} />
         <SettingsRow label="Reset all data" onClick={onReset} danger />
@@ -2722,6 +2724,38 @@ function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, glass, onG
         Edit exercises from the Train tab with the Edit button.
       </div>
     </div>
+  );
+}
+
+// Problem log: errors and screen stalls recorded by the head script.
+function ProblemLog() {
+  const read = () => { try { return JSON.parse(localStorage.getItem('pol_diag') || '[]'); } catch (e) { return []; } };
+  const [items, setItems] = useState(read);
+  const clear = () => { try { localStorage.removeItem('pol_diag'); } catch (e) {} setItems([]); };
+  const fmtT = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return (
+    <SettingsSection title="Problem log">
+      <div style={{ padding: '12px 14px' }}>
+        {items.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--muted)' }}>No problems recorded.</div>
+        ) : (
+          <>
+            {items.slice().reverse().map((it, i) => (
+              <div key={i} style={{ fontSize: 12, lineHeight: 1.45, padding: '5px 0', borderBottom: '1px solid var(--hair-2)', overflowWrap: 'anywhere' }}>
+                <span className="num" style={{ color: 'var(--muted)' }}>{fmtT(it.t)}</span>{' '}
+                <b style={{ color: it.kind === 'error' ? '#C0392B' : 'var(--ink)' }}>{it.kind}</b>{' '}
+                <span style={{ color: 'var(--ink-2)' }}>{it.msg}</span>
+              </div>
+            ))}
+            <button onClick={clear} className="tap" style={{
+              marginTop: 10, height: 36, minHeight: 36, padding: '0 14px', borderRadius: 18,
+              border: '1px solid var(--hair)', fontSize: 12, color: 'var(--ink-2)',
+            }}>Clear log</button>
+          </>
+        )}
+        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 8 }}>If the app freezes, screenshot this after reopening.</div>
+      </div>
+    </SettingsSection>
   );
 }
 

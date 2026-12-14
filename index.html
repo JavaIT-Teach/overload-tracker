@@ -9,6 +9,33 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0d9488">
 <script>try { document.documentElement.dataset.glass = localStorage.getItem('pol_glass') === 'off' ? 'off' : 'on'; } catch (e) { document.documentElement.dataset.glass = 'on'; }</script>
+<script>
+// Problem log (UI-only key pol_diag): records script errors and screen
+// stalls so a freeze on the phone leaves evidence. Shown in Settings.
+(function () {
+  var KEY = 'pol_diag';
+  function add(kind, msg) {
+    try {
+      var a = JSON.parse(localStorage.getItem(KEY) || '[]');
+      a.push({ t: Date.now(), kind: kind, msg: String(msg).slice(0, 300) });
+      localStorage.setItem(KEY, JSON.stringify(a.slice(-20)));
+    } catch (e) {}
+  }
+  window.__polDiag = add;
+  window.addEventListener('error', function (e) { add('error', (e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+  window.addEventListener('unhandledrejection', function (e) { add('error', 'promise: ' + (e.reason && e.reason.message || e.reason)); });
+  // Stall watchdog: while the app is on screen, a frame gap over 2 s means
+  // the page itself froze (not just a missed tap).
+  var last = 0;
+  function tick(now) {
+    if (document.visibilityState === 'visible' && last && now - last > 2000) add('stall', 'screen froze ' + ((now - last) / 1000).toFixed(1) + ' s');
+    last = document.visibilityState === 'visible' ? now : 0;
+    requestAnimationFrame(tick);
+  }
+  document.addEventListener('visibilitychange', function () { last = 0; });
+  requestAnimationFrame(tick);
+})();
+</script>
 
 <style>
 /* Barlow */
@@ -199,6 +226,14 @@
     user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
+  /* iPhone: a slightly long press on a button started text selection or
+     the copy/look-up menu, which then swallowed the next taps (felt like a
+     freeze). Block that on everything except fields, and drop the
+     double-tap gesture so fast taps register as taps. */
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  button, .tap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 
   .num { font-family: var(--font-mono); font-feature-settings: 'tnum' 1; }
 
@@ -1689,9 +1724,9 @@ Object.assign(window, {
 </script>
 <!-- Cache-busting: bump ?v= on every release so phones (iOS home-screen
      apps especially) fetch the new code instead of a stale cached copy. -->
-<script type="text/babel" data-presets="react" src="src/tracker.jsx?v=2026-12-11a"></script>
-<script type="text/babel" data-presets="react" src="src/stats.jsx?v=2026-12-11a"></script>
-<script type="text/babel" data-presets="react" src="src/app.jsx?v=2026-12-11a"></script>
+<script type="text/babel" data-presets="react" src="src/tracker.jsx?v=2026-12-12a"></script>
+<script type="text/babel" data-presets="react" src="src/stats.jsx?v=2026-12-12a"></script>
+<script type="text/babel" data-presets="react" src="src/app.jsx?v=2026-12-12a"></script>
 
 
 </body>
