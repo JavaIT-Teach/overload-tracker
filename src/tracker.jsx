@@ -324,7 +324,7 @@ function GoalStrip({ plan, miniSets }) {
     <div className="glass-surface" style={{ display: 'flex', gap: 12, padding: '12px 14px', marginTop: 10, marginBottom: 4, background: 'var(--paper-2)', borderRadius: 6 }}>
       {cell('First set', first, firstGoal, first != null && firstGoal != null && first >= firstGoal)}
       {cell('Total', miniSets.length ? total : null, totalGoal, totalGoal != null && total >= totalGoal)}
-      {cell('Sets', miniSets.length || null, null, false)}
+      {cell('Sets', miniSets.length || null, plan && plan.setsGoal ? plan.setsGoal : null, !!(plan && plan.setsGoal && miniSets.length >= plan.setsGoal))}
     </div>
   );
 }
@@ -864,12 +864,12 @@ function ExerciseNote({ note, onSave, onDelete }) {
 }
 
 // ── Exercise card ──────────────────────────────────────────────
-function ExerciseCard({ ex, history, note, done, onOpenLive, onSaveNote, onDeleteNote, onToggleDone }) {
+function ExerciseCard({ ex, history, note, done, deload, onOpenLive, onSaveNote, onDeleteNote, onToggleDone }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const cardRef = useRef(null);
   const status = deriveStatus(ex);
 
-  const plan = useMemo(() => coachPlan(ex, history), [ex, history]);
+  const plan = useMemo(() => deload ? deloadPlan(ex) : coachPlan(ex, history), [ex, history, deload]);
   const summary = useMemo(() => {
     if (!history.length) return null;
     const last = history[history.length - 1];
@@ -920,10 +920,10 @@ function ExerciseCard({ ex, history, note, done, onOpenLive, onSaveNote, onDelet
             <div className="num" style={{
               marginTop: 10, fontSize: 13, fontWeight: 600, lineHeight: 1.4,
               padding: '8px 10px', borderRadius: 8,
-              background: plan.up ? 'var(--st-stable-bg)' : plan.hold ? 'var(--st-plateau-bg)' : 'var(--accent-tint)',
-              color: plan.up ? 'var(--st-stable)' : plan.hold ? 'var(--st-plateau)' : 'var(--accent)',
+              background: plan.deload || plan.hold ? 'var(--st-plateau-bg)' : plan.up ? 'var(--st-stable-bg)' : 'var(--accent-tint)',
+              color: plan.deload || plan.hold ? 'var(--st-plateau)' : plan.up ? 'var(--st-stable)' : 'var(--accent)',
             }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, letterSpacing: '0.10em', textTransform: 'uppercase', marginRight: 6 }}>Today</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, letterSpacing: '0.10em', textTransform: 'uppercase', marginRight: 6 }}>{plan.deload ? 'Deload' : 'Today'}</span>
               {plan.text}
             </div>
           )}
@@ -981,7 +981,9 @@ function ExerciseCard({ ex, history, note, done, onOpenLive, onSaveNote, onDelet
 // ── Previous session chip ──────────────────────────────────────
 function PrevSessionChip({ ex, history }) {
   const [open, setOpen] = useState(false);
-  const last = history.length ? history[history.length - 1] : null;
+  // Last real session — a deload is light on purpose, so it's not the reference.
+  const real = history.filter(h => h && !h.deload);
+  const last = real.length ? real[real.length - 1] : null;
   if (!last) return null;
 
   const isCluster = !!last.clusterMode;
@@ -1164,6 +1166,14 @@ function CoachPlanCard({ ex, plan }) {
       </CoachBox>
     );
   }
+  if (plan.deload) {
+    return (
+      <CoachBox kicker="Deload week" tone="warn">
+        <div style={{ fontSize: 15, color: 'var(--ink)', fontWeight: 600, lineHeight: 1.45 }}>{plan.text}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Light on purpose. Not to failure. The coach skips this session.</div>
+      </CoachBox>
+    );
+  }
   return (
     <CoachBox kicker={plan.up ? 'Today · weight up' : plan.hold ? 'Today · hold' : 'Today'} tone={plan.up ? 'stable' : plan.hold ? 'warn' : 'accent'}>
       <div style={{ fontSize: 15, color: 'var(--ink)', fontWeight: 600, lineHeight: 1.45 }}>{plan.text}</div>
@@ -1260,7 +1270,7 @@ function CoachReviewCard({ review }) {
 
 // ── Live Exercise Mode ─────────────────────────────────────────
 function LiveExerciseView({
-  ex, history, note, customWeights, originRect, onClose,
+  ex, history, note, customWeights, originRect, onClose, deload,
   onLog, onApplyIncrement,
   onSaveNote, onDeleteNote, onAddCustomWeight, onRemoveCustomWeight, onUpdateEx,
 }) {
@@ -1269,7 +1279,7 @@ function LiveExerciseView({
   const [logMode, setLogMode] = useState('cluster'); // 'cluster' | 'plain'
   const [justLogged, setJustLogged] = useState(null);
   // Plan comes from history BEFORE this visit's log (read-only).
-  const plan = useMemo(() => coachPlan(ex, history), [ex, history]);
+  const plan = useMemo(() => deload ? deloadPlan(ex) : coachPlan(ex, history), [ex, history, deload]);
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setPhase('open'));
@@ -1312,9 +1322,9 @@ function LiveExerciseView({
     if (onAddCustomWeight) {
       sets.forEach(s => { if (s.weight > 0) onAddCustomWeight(ex.id, s.weight); });
     }
-    const review = clusterMode ? coachReview(ex, sets, history, unit) : null;
-    onLog(ex.id, { sets, clusterMode, unit }, deriveStatus(ex));
-    setJustLogged({ sets, clusterMode, review });
+    const review = clusterMode && !deload ? coachReview(ex, sets, history, unit) : null;
+    onLog(ex.id, { sets, clusterMode, unit, deload: !!deload }, deriveStatus(ex));
+    setJustLogged({ sets, clusterMode, review, deload: !!deload });
   };
 
   const handleSaveSettings = (draft) => {
@@ -1379,8 +1389,13 @@ function LiveExerciseView({
           <div>
             <ClusterDoneSummary sets={justLogged.sets} ex={ex} />
             {justLogged.review && <CoachReviewCard review={justLogged.review} />}
+            {justLogged.deload && (
+              <CoachBox kicker="Deload logged" tone="warn">
+                <div style={{ fontSize: 14, color: 'var(--ink)', lineHeight: 1.45 }}>Saved as a deload session. Your target stays the same.</div>
+              </CoachBox>
+            )}
 
-            {justLogged.clusterMode && targetWeight(ex) != null && (
+            {justLogged.clusterMode && !justLogged.deload && targetWeight(ex) != null && (
               <NextTargetControl ex={ex} review={justLogged.review}
                 onSave={(v) => {
                   const cur = targetWeight(ex);
@@ -1469,7 +1484,7 @@ function HistoryView({ history, ex }) {
                     <div style={{
                       fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--muted-2)',
                       letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: 2,
-                    }}>{s.sets.length} mini-sets · cluster</div>
+                    }}>{s.sets.length} mini-sets · cluster{s.deload && <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 3, background: 'var(--st-plateau-bg)', color: 'var(--st-plateau)', fontWeight: 700 }}>Deload</span>}</div>
                   </div>
                 ) : (
                   <div className="num" style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.6, fontWeight: 500 }}>

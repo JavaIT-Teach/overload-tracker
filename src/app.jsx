@@ -4,6 +4,7 @@
 const STORAGE_KEY = 'pol_tracker_v1';
 const PALETTE_KEY = 'pol_palette_v1';
 const SYNC_KEY    = 'pol_sync_v1';
+const DELOAD_KEY  = 'pol_deload';
 
 // ── GitHub sync helpers ───────────────────────────────────────
 const SYNC_OWNER = 'JavaIT-Teach';
@@ -615,6 +616,9 @@ function App() {
   const [glass, setGlassState] = useState(() => { try { return localStorage.getItem(GLASS_KEY) !== 'off'; } catch (e) { return true; } });
   const setGlass = (on) => { setGlassState(on); try { localStorage.setItem(GLASS_KEY, on ? 'on' : 'off'); } catch (e) {} };
   useEffect(() => { document.documentElement.dataset.glass = glass ? 'on' : 'off'; }, [glass]);
+  // Deload week — UI preference only. Sessions logged while on are tagged deload.
+  const [deload, setDeloadState] = useState(() => { try { return localStorage.getItem(DELOAD_KEY) === 'on'; } catch (e) { return false; } });
+  const setDeload = (on) => { setDeloadState(on); try { localStorage.setItem(DELOAD_KEY, on ? 'on' : 'off'); } catch (e) {} };
   // The content area scrolls (not the page), so the tab bar never moves.
   const scrollRef = useRef(null);
   const scrollTop = () => { if (scrollRef.current) scrollRef.current.scrollTop = 0; };
@@ -668,7 +672,7 @@ function App() {
   };
 
   // ── Mutations ────────────────────────────────────────────────
-  const logSession = (exId, { sets, note, clusterMode, unit }, statusAtLog) => {
+  const logSession = (exId, { sets, note, clusterMode, unit, deload: isDeload }, statusAtLog) => {
     const ex = findEx(store, exId);
     if (!ex) return;
     const entry = {
@@ -679,6 +683,7 @@ function App() {
       unit: unit !== undefined ? unit : ex.unit,
       target: targetString(ex),
       clusterMode: clusterMode || false,
+      ...(isDeload ? { deload: true } : {}),
     };
     // Calibration: the FIRST-EVER logged session for this exercise sets its
     // baseline weight range from the actual top set, then clears the flag so
@@ -1086,6 +1091,23 @@ function App() {
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 }}>
               <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>{day.subtitle}</span>
             </div>
+            {deload && (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: 10, marginTop: 10,
+                padding: '8px 8px 8px 12px', borderRadius: 10,
+                background: 'var(--st-plateau-bg)', color: 'var(--st-plateau)',
+              }}>
+                <span style={{ flex: 1, fontSize: 12.5, fontWeight: 600, lineHeight: 1.35 }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.10em', textTransform: 'uppercase', marginRight: 6 }}>Deload week</span>
+                  60% · 2 sets · not to failure
+                </span>
+                <button onClick={() => setDeload(false)} className="tap" style={{
+                  height: 30, minHeight: 30, padding: '0 12px', borderRadius: 15, flexShrink: 0,
+                  border: '1px solid currentColor', color: 'inherit',
+                  fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700,
+                }}>End</button>
+              </div>
+            )}
           </header>
 
           <main style={{ padding: '14px 12px 28px' }}>
@@ -1135,6 +1157,7 @@ function App() {
                     history={store.sessions[ex.id] || []}
                     note={note}
                     done={doneIds.has(ex.id)}
+                    deload={deload}
                     onOpenLive={(exId, rect) => setLiveEx({ exId, originRect: rect })}
                     onSaveNote={saveExerciseNote}
                     onDeleteNote={deleteExerciseNote}
@@ -1181,6 +1204,8 @@ function App() {
         <div key="settings" className="anim-screen"><SettingsScreen
           sync={sync}
           onOpenSync={() => setShowSync(true)}
+          deload={deload}
+          onDeloadChange={setDeload}
           palette={palette}
           onPaletteChange={setPalette}
           glass={glass}
@@ -1270,6 +1295,7 @@ function App() {
             note={liveNote}
             customWeights={readPresets(liveExObj.name)}
             originRect={liveEx.originRect}
+            deload={deload}
             onClose={() => setLiveEx(null)}
             onLog={logSession}
             onApplyIncrement={applyIncrement}
@@ -1866,6 +1892,7 @@ function HistorySheet({ store, onEditSets, onAddSession, onRemoveSession, onClos
           const groups = sessionsForDate(store, dk);
           const dayNames = [...new Set(groups.map(g => g.day.name))].join(' · ');
           const exCount = groups.reduce((n, g) => n + g.items.length, 0);
+          const isDeloadDay = groups.some(g => g.items.some(it => it.session.deload));
           const isToday = dk === localDateKey(new Date());
           return (
             <button
@@ -1898,6 +1925,7 @@ function HistorySheet({ store, onEditSets, onAddSession, onRemoveSession, onClos
                   textTransform: 'uppercase', color: 'var(--muted)', marginTop: 3,
                 }}>
                   {dayNames} · {exCount} exercise{exCount !== 1 ? 's' : ''}
+                  {isDeloadDay && <span style={{ marginLeft: 6, padding: '1px 5px', borderRadius: 3, background: 'var(--st-plateau-bg)', color: 'var(--st-plateau)', fontWeight: 700 }}>Deload</span>}
                 </div>
               </div>
               <span style={{ color: 'var(--muted)', fontSize: 18, flexShrink: 0 }}>›</span>
@@ -2678,7 +2706,7 @@ function SettingsRow({ label, detail, onClick, danger, left }) {
   );
 }
 
-function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, glass, onGlassChange, onShowImport, onReset }) {
+function SettingsScreen({ sync, onOpenSync, deload, onDeloadChange, palette, onPaletteChange, glass, onGlassChange, onShowImport, onReset }) {
   const st = sync.status;
   const dot = st === 'ok' ? '#3CCB8F' : st === 'error' || st === 'conflict' ? '#FF8A80' : st === 'off' ? '#8A8A94' : '#FFB020';
   const text = { off: 'Not connected', pending: 'Not sent yet', saving: 'Saving…', ok: `Saved ${sync.at ? new Date(sync.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}`, conflict: 'Conflict', error: 'Error' }[st] || st;
@@ -2689,6 +2717,11 @@ function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, glass, onG
       <SettingsSection title="Backup">
         <SettingsRow label="GitHub sync" detail={text} onClick={onOpenSync}
           left={<span style={{ width: 9, height: 9, borderRadius: '50%', background: dot, flexShrink: 0 }} />} />
+      </SettingsSection>
+
+      <SettingsSection title="Training">
+        <SwitchRow label="Deload week" detail="60% of target · 2 sets · stop 2–3 reps before failure. Sessions are tagged deload and the coach skips them."
+          on={deload} onChange={onDeloadChange} />
       </SettingsSection>
 
       <SettingsSection title="Appearance">
@@ -2724,6 +2757,26 @@ function SettingsScreen({ sync, onOpenSync, palette, onPaletteChange, glass, onG
         Edit exercises from the Train tab with the Edit button.
       </div>
     </div>
+  );
+}
+
+function SwitchRow({ label, detail, on, onChange }) {
+  return (
+    <button onClick={() => onChange(!on)} className="tap" role="switch" aria-checked={on} aria-label={label} style={{
+      width: '100%', justifyContent: 'flex-start', gap: 10, padding: '12px 14px', textAlign: 'left',
+    }}>
+      <span style={{ flex: 1 }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{label}</span>
+        {detail && <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2, lineHeight: 1.4 }}>{detail}</span>}
+      </span>
+      <span aria-hidden="true" style={{
+        width: 50, height: 30, borderRadius: 15, padding: 2, flexShrink: 0,
+        background: on ? 'var(--accent)' : 'var(--hair)', transition: 'background 200ms ease',
+        display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start',
+      }}>
+        <span style={{ width: 26, height: 26, borderRadius: 13, background: '#fff', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
+      </span>
+    </button>
   );
 }
 

@@ -856,8 +856,31 @@ function sameWeight(a, b) {
   return Math.abs(a.weight - bw) < (a.unit === 'kg' ? 0.3 : 0.6);
 }
 
+// Deload sessions are skipped: they're light on purpose and must never
+// trigger a hold or a go-up.
 function clusterHistory(history) {
-  return (history || []).filter(s => s && s.clusterMode && s.sets && s.sets.length);
+  return (history || []).filter(s => s && s.clusterMode && !s.deload && s.sets && s.sets.length);
+}
+
+// ── Deload week ─────────────────────────────────────────────────
+// Fixed rule: 60% of the target weight, 2 sets, stop each set 2–3 reps
+// before failure. Shape matches coachPlan so the logging panel can use it.
+const DELOAD_PCT = 0.6;
+const DELOAD_SETS = 2;
+function deloadPlan(ex) {
+  const bw = isBodyweight(ex);
+  const tw = targetWeight(ex);
+  const unit = bw ? '' : (ex.unit || '');
+  const u = unit ? ' ' + unit : '';
+  const base = tw != null ? tw : (ex.weightMax > 0 ? ex.weightMax : null);
+  const step = incrementFor(ex);
+  const weight = bw || base == null ? 0 : Math.max(step, roundToStep(base * DELOAD_PCT, step));
+  const head = bw ? 'Bodyweight' : base == null ? 'Light weight' : `${fmt(weight)}${u}`;
+  return {
+    deload: true, weight: bw || base == null ? null : weight, unit,
+    firstGoal: null, totalGoal: null, setsGoal: DELOAD_SETS, up: false, hold: false, ready: false,
+    text: `${head} · ${DELOAD_SETS} sets · stop 2–3 reps before failure.`,
+  };
 }
 
 // Most recent earlier session at the same weight as `cur` (or null).
@@ -1047,6 +1070,7 @@ function buildStats(store, weeks, now = new Date()) {
       const rec = byName.get(ex.name);
       for (const s of list) {
         if (!s || !s.date || !s.sets || !s.sets.length) continue;
+        if (s.deload) continue; // light on purpose — would read as a strength drop
         const dt = new Date(s.date);
         if (cutoff && dt < cutoff) continue;
         rec.sessions.push({ date: dt, week: isoWeekKey(dt), sets: s.sets.length, ...sessionScore(ex, s), raw: s, ex });
@@ -1138,7 +1162,7 @@ Object.assign(window, {
   weekLabel, weekRangeLabel, shortDate, fullDate,
   // engine v2
   maxWeight, totalReps, identicalSessions, incrementFor, isBodyweight,
-  deloadWeight, comparePerformance, analyze, summarize, buildSummary,
+  deloadWeight, deloadPlan, DELOAD_PCT, DELOAD_SETS, comparePerformance, analyze, summarize, buildSummary,
   plateauNextStep,
   buildPrompts,
   STATUS_LABELS,
@@ -1724,9 +1748,9 @@ Object.assign(window, {
 </script>
 <!-- Cache-busting: bump ?v= on every release so phones (iOS home-screen
      apps especially) fetch the new code instead of a stale cached copy. -->
-<script type="text/babel" data-presets="react" src="src/tracker.jsx?v=2026-12-12a"></script>
-<script type="text/babel" data-presets="react" src="src/stats.jsx?v=2026-12-12a"></script>
-<script type="text/babel" data-presets="react" src="src/app.jsx?v=2026-12-12a"></script>
+<script type="text/babel" data-presets="react" src="src/tracker.jsx?v=2026-12-15a"></script>
+<script type="text/babel" data-presets="react" src="src/stats.jsx?v=2026-12-15a"></script>
+<script type="text/babel" data-presets="react" src="src/app.jsx?v=2026-12-15a"></script>
 
 
 </body>
