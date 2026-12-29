@@ -330,7 +330,7 @@ function GoalStrip({ plan, miniSets }) {
 }
 
 // ── Cluster Logging Panel ─────────────────────────────────────
-function ClusterLoggingPanel({ ex, plan, onCancel, onDone, customWeights, onRemoveCustomWeight, onAddCustomWeight, onSwitchToPlain }) {
+function ClusterLoggingPanel({ ex, plan, onCancel, onDone, customWeights, onRemoveCustomWeight, onAddCustomWeight }) {
   const restDuration = ex.restSeconds || 30;
   const bodyweight = ex.unit === '' && ex.weightMin === 0 && ex.weightMax === 0;
   const [logUnit, setLogUnit] = useState(ex.unit || 'lbs');
@@ -435,8 +435,12 @@ function ClusterLoggingPanel({ ex, plan, onCancel, onDone, customWeights, onRemo
             fontSize: 14, fontWeight: 500,
           }}>Cancel</button>
           <button
-            onClick={() => { if (weight != null && !typing) setPhase('logging'); }}
-            disabled={weight == null || typing}
+            onClick={() => {
+              if (weight == null) return;
+              if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+              setPhase('logging');
+            }}
+            disabled={weight == null}
             className="tap"
             style={{
               flex: 2, height: 48, borderRadius: 6,
@@ -448,11 +452,6 @@ function ClusterLoggingPanel({ ex, plan, onCancel, onDone, customWeights, onRemo
             }}
           >Start cluster →</button>
         </div>
-        <button onClick={onSwitchToPlain} className="tap" style={{
-          width: '100%', height: 36, marginTop: 12,
-          fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.10em',
-          color: 'var(--muted)', textTransform: 'uppercase',
-        }}>Use plain sets instead</button>
       </div>
     );
   }
@@ -1276,7 +1275,6 @@ function LiveExerciseView({
 }) {
   const [phase, setPhase] = useState('enter');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [logMode, setLogMode] = useState('cluster'); // 'cluster' | 'plain'
   const [justLogged, setJustLogged] = useState(null);
   // Plan comes from history BEFORE this visit's log (read-only).
   const plan = useMemo(() => deload ? deloadPlan(ex) : coachPlan(ex, history), [ex, history, deload]);
@@ -1383,7 +1381,7 @@ function LiveExerciseView({
 
         <PrevSessionChip ex={ex} history={history} />
 
-        {!justLogged && logMode === 'cluster' && <CoachPlanCard ex={ex} plan={plan} />}
+        {!justLogged && <CoachPlanCard ex={ex} plan={plan} />}
 
         {justLogged ? (
           <div>
@@ -1410,7 +1408,7 @@ function LiveExerciseView({
               fontSize: 14, fontWeight: 600, letterSpacing: '0.02em',
             }}>Back to Day</button>
           </div>
-        ) : logMode === 'cluster' ? (
+        ) : (
           <ClusterLoggingPanel
             ex={ex}
             plan={plan}
@@ -1419,16 +1417,6 @@ function LiveExerciseView({
             onAddCustomWeight={() => {}}
             onCancel={requestClose}
             onDone={handleDone}
-            onSwitchToPlain={() => setLogMode('plain')}
-          />
-        ) : (
-          <PlainLoggingPanel
-            ex={ex}
-            customWeights={customWeights}
-            onRemoveCustomWeight={(w) => onRemoveCustomWeight && onRemoveCustomWeight(ex.id, w)}
-            onAddCustomWeight={() => {}}
-            onCancel={() => setLogMode('cluster')}
-            onDone={(sets) => handleDone(sets, {})}
           />
         )}
 
